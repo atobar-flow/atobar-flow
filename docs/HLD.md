@@ -49,7 +49,7 @@ flowchart TB
 | `atobar_contracts` | `contracts/src/atobar_contracts/` | Schemas (`manifest.py`, `goal.py`, `envelopes.py`, `wiki.py`), pure `step()` state machine (`machine.py`), pure `arbitrate()` gate (`arbitration.py`), `conductor_io.py`, Spot launcher (`github_rest.py`). | **No** (enforced by `tests/test_boundaries.py`) |
 | `flow_engine` | `flow-engine/src/flow_engine/` | Internal FastAPI service (`api.py`), single-writer `SupabaseStore` (`store.py`), Spec-Sufficiency Gate (`conductor/sufficiency.py`), outer goal loop (`conductor/goal.py`), GC/reaper (`conductor/gc.py`). | **No** (enforced by `tests/test_boundaries.py`) |
 | `control_panel` | `control-panel/src/control_panel/` | Public FastAPI gateway & UI (`app.py`, `web.py`), KMS `AES-GCM` vault (`llm_keys.py`), OIDC/token auth (`oidc.py`, `tokens.py`), encrypted screenshot storage. | **No** |
-| `flow_agent` | `flow-agent/src/flow_agent/` | Spot sandbox runner (`main.py`), roles (`planner`, `developer`, `evaluator`, `arbitrator`, `onboarder`, `metric_compiler`), `nanobot` runtime (`agents/`), stdio MCP server (`tools_mcp/`). | **Yes** |
+| `flow_agent` | `flow-agent/src/flow_agent/` | Spot sandbox runner (`main.py`), Per-Repo Knowledge Engine (`knowledge/onboard_repo.py`), roles (`planner`, `developer`, `evaluator`, `arbitrator`, `onboarder`, `metric_compiler`), `nanobot` runtime (`agents/`), stdio MCP server (`tools_mcp/`). | **Yes** |
 | `atobar_ops` | `atobar-ops/src/atobar_ops/` | Operator & harness CLI (`verify`, `ship`, `review`, `watch`, `rerun`, `ssm`, `db`, `cp`, `ci`, `jumbo`, `labels`, `sessions`). | **No** |
 
 ---
@@ -136,7 +136,7 @@ flowchart LR
     GOAL["tenant_goals (goal_record_spend RPC)"]
   end
 
-  subgraph J48["[IN PR #360 / #364] Verifiable Price Catalog"]
+  subgraph J48["[VISION] Verifiable Price Catalog"]
     JAN["6h Janitor Price Sync (LiteLLM commit SHA + OpenRouter + AWS Spot)"]
     SNAP["price_snapshots + llm_prices + ec2_instance_costs"]
   end
@@ -150,6 +150,39 @@ flowchart LR
   JAN --> SNAP
   SNAP -.->|"Server-side USD settlement"| ROUND
   ROUND -.->|"key_contributor_login + architect_github_login"| SPLIT
+```
+
+### 2.5 Sequence 5 — Per-Repo Knowledge Engine & BYOK × `nanobot` Model Equalization (`J38`, `J42`, `J44`, `J50`)
+
+Rather than relying on embedding/vector RAG (`docs/SOTA26_HEURISTICS.md` Axiom 4) or letting agents commit mutable memory files into client PRs, `atobar-flow` compiles per-repository institutional knowledge in the Hub and injects it at Phase 0 so any BYOK model supported by `nanobot` starts oriented to the repository's architecture and conventions:
+
+1. **Deterministic Context Scan & Validated Synthesis (`flow-agent/src/flow_agent/knowledge/onboard_repo.py`):** `_gather_context()` performs a single-pass local scan (`git rev-parse HEAD`, `README.md`, `AGENTS.md`/`CLAUDE.md`/`docs/AGENTS.md`, `docs/*.md` index, `rg --files --max-depth 3`, and top-level manifests `pyproject.toml`, `requirements.txt`, `package.json`, `Cargo.toml`, `go.mod`), wraps raw files in `<untrusted_content>`, and validates LLM JSON output against `SotaWiki` + `validate_mermaid_diagram()` (`contracts/src/atobar_contracts/wiki.py`).
+2. **Write-Protected Storage & 1-Bit Coalesced Refresh (`control-panel` + `flow-engine`):** `POST /v1/runs/{run_id}/wiki` is server-side restricted to `frozenset({"onboarder"})` (`control-panel/src/control_panel/auth.py`, `J42 UJ-10`) so prompt-injected `developer` or `evaluator` runs cannot poison persistent tenant memory. Default-branch merges invoke `flow_record_default_branch_merge_for_wiki` and coalesce background `onboarder` (`issue_id = 0`) refreshes via `repository_wikis.refresh_queued` (`DEFAULT_WIKI_REFRESH_INTERVAL_MERGES = 5`, configurable `0..100` in `/tenants/{owner}/{repo}#tenant-wiki`).
+3. **Phase-0 Boot Injection (`flow-agent/src/flow_agent/main.py` & `roles/base.py`):** At Phase 0 sandbox startup, `fetch_run_wiki()` pulls `GET /v1/runs/{run_id}/wiki` (never reading cached wiki files from disk) and `format_wiki_section()` wraps `purpose`, `technologies`, `structure`, `concepts`, and fenced `architecture_mermaid` inside `<untrusted_content source="tenant_wiki">` for `planner`, `developer`, `evaluator`, and `metric_compiler`. Role system prompts pair this prefix with read-only inspection of repo `AGENTS.md`/`CLAUDE.md` as untrusted conventions, allowing `planner` to localize scope files inside `_ROLE_MAX_TOOL_ITERATIONS = {"planner": 8}`.
+4. **Provider-Agnostic `NanobotRuntime` Normalization (`flow-agent/src/flow_agent/agents/nanobot_config.py` & `nanobot_patches.py`):** `render_nanobot_run_config()` maps `tenant_role_llm` bindings (`gemini`, `claude`/`anthropic`, `deepseek`, `grok` via custom `apiBase`, `openai`, or custom OpenAI-compatible passthrough) onto memory-only `${FLOW_LLM_API_KEY_*}` placeholders, optional `reasoningEffort` presets, parallel tool-call stream delta reindexing (`nanobot_patches.install()`), and `nanobot_home` git-exclude separation (`J44`)—giving heterogeneous BYOK models identical per-repo architectural grounding across warm `developer` worktrees and cold-booted `evaluator` Spot VMs.
+
+```mermaid
+flowchart LR
+  subgraph Scan["1. Deterministic Repo Profile (onboard_repo.py)"]
+    CTX["_gather_context: README + AGENTS.md + tree + manifests"]
+    SYN["synthesize_wiki + validate_mermaid_diagram"]
+  end
+
+  subgraph Store["2. Role-Gated Hub Store (J42 / J50)"]
+    POST["POST /v1/runs/{id}/wiki (onboarder only)"]
+    TBL["repository_wikis (1-bit coalesced refresh)"]
+  end
+
+  subgraph Boot["3. Phase-0 Injection & NanobotRuntime (J38 / J44)"]
+    GET["fetch_run_wiki -> format_wiki_section (<untrusted_content>)"]
+    NANO["NanobotRuntime: RAM BYOK + tool-stream patch + nanobot_home"]
+  end
+
+  CTX --> SYN
+  SYN --> POST
+  POST --> TBL
+  TBL --> GET
+  GET --> NANO
 ```
 
 ---
@@ -261,7 +294,7 @@ erDiagram
 - **Schema Delta:**
   - Add nullable `venture_id uuid references ventures(id)` on `tenants` so `api`, `web`, and `mobile` client repos belong to one Venture.
   - Add `venture_jumbo_links (venture_id, parent_repo, parent_issue, child_repo, child_issue, status)` so a Venture Jumbo Issue tracks child spoke issues across repositories.
-- **Isolation Rule:** Each client repo keeps its own `run_credentials`, role-scoped GitHub token, and `.github/workflows/flow-trigger.yml`. Cross-repo coordination happens only through GitHub Issue links and `SotaWiki` contracts—preserving 1-commit exit for every repo.
+- **Isolation Rule:** Each client repo keeps its own `run_credentials`, role-scoped GitHub token, and `.github/workflows/flow-trigger.yml`. Cross-repo coordination happens only through GitHub Issue links and Hub-hosted `SotaWiki` Knowledge Engine contracts—preserving 1-commit exit for every repo.
 
 ### 4.3 Pluggable Spot Runtime Image Profiles (`FR-4`, `[VISION]`)
 
@@ -287,8 +320,8 @@ erDiagram
 | **FR-2** (4-Role Swarm & Warm Handover) | `[AS-BUILT]` | `contracts/src/atobar_contracts/conductor_io.py`, `flow-engine/src/flow_engine/api.py` (`POST /runs/{id}/turn-complete`), `flow-agent/src/flow_agent/runtime/sandbox.py` | `run_credentials`, `sessions`, `loop_rounds` | `flow-engine/tests/test_turn_complete_handover.py` |
 | **FR-3** (Deterministic Conductor & Caps) | `[AS-BUILT]` | `contracts/src/atobar_contracts/machine.py` (`step()`), `contracts/src/atobar_contracts/envelopes.py`, `flow-engine/src/flow_engine/conductor/goal.py` | `loop_rounds`, `tenant_goals`, `goal_record_spend`, `goal_record_merge` | `tests/test_boundaries.py` |
 | **FR-4** (Visual QA & Spot Image Profiles) | `[AS-BUILT]` Web / `[VISION]` Mobile | `flow-agent/src/flow_agent/roles/evaluator/spec.py`, `flow-agent/src/flow_agent/tools/vision_tools.py`, `control-panel/src/control_panel/app.py` (`POST /v1/runs/{id}/screenshots`) | `run_events` | `flow-agent/tests/roles/test_evaluator_two_stage.py`, `flow-agent/tests/tools/test_vision_provenance.py` |
-| **FR-5** (BYOK Vault, Pricing & Equity) | `[AS-BUILT]` / `[IN PR #360]` / `[VISION]` | `control-panel/src/control_panel/llm_keys.py`, `flow-agent/src/flow_agent/runtime/key_delivery.py`, `flow-agent/src/flow_agent/runtime/pricing.py` | `tenant_llm_keys`, `tenant_role_llm`, `loop_rounds` (`+ ventures`, `venture_members`) | `control-panel/tests/test_llm_keys.py` |
-| **FR-6** (Living `SotaWiki` Mermaid) | `[AS-BUILT]` | `contracts/src/atobar_contracts/wiki.py` (`validate_mermaid_diagram`), `flow-agent/src/flow_agent/knowledge/onboard_repo.py` | `repository_wikis`, `flow_claim_wiki_refresh`, `flow_upsert_wiki_content` | `flow-agent/tests/knowledge/test_onboard_repo.py`, `flow-engine/tests/test_wiki_sql_migration.py` |
+| **FR-5** (BYOK Vault, Pricing & Equity) | `[AS-BUILT]` / `[VISION]` | `control-panel/src/control_panel/llm_keys.py`, `flow-agent/src/flow_agent/runtime/key_delivery.py` | `tenant_llm_keys`, `tenant_role_llm`, `loop_rounds` (`+ user_llm_keys`, `ventures`, `venture_members`) | `control-panel/tests/test_llm_keys.py` |
+| **FR-6** (Per-Repo Knowledge Engine / `SotaWiki`) | `[AS-BUILT]` | `contracts/src/atobar_contracts/wiki.py` (`validate_mermaid_diagram`), `flow-agent/src/flow_agent/knowledge/onboard_repo.py`, `flow-agent/src/flow_agent/roles/base.py` (`format_wiki_section`), `flow-agent/src/flow_agent/agents/nanobot_config.py` | `repository_wikis`, `flow_claim_wiki_refresh`, `flow_upsert_wiki_content` | `flow-agent/tests/knowledge/test_onboard_repo.py`, `flow-engine/tests/test_wiki_sql_migration.py` |
 | **FR-7** (Multi-Repo Venture Spokes) | `[VISION]` | HLD §4.2 (`tenants.venture_id`, cross-repo Jumbo Issue links) | `ventures`, `venture_jumbo_links` | `tests/test_boundaries.py` |
 | **NFR-1** (Zero-Trust Sandbox Isolation) | `[AS-BUILT]` | `flow-agent/src/flow_agent/core/untrusted.py`, `flow-agent/src/flow_agent/agents/nanobot_config.py`, `flow-agent/src/flow_agent/tools_mcp/server.py` | `run_credentials`, `security_audit_log` | `tests/test_boundaries.py` |
 | **NFR-2** (Single-Writer DB Ownership) | `[AS-BUILT]` | `control-panel/src/control_panel/store.py`, `flow-engine/src/flow_engine/store.py` | `CP_OWNED_TABLES`, `FE_OWNED_TABLES`, `FE_OWNED_RPCS` | `tests/test_table_ownership.py` |

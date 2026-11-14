@@ -3,9 +3,8 @@
 `atobar-flow` (**ATOBAR** — **Agentic Teams On BYOK And Repos**) is a Hub-and-Spoke software factory built around GitHub. Co-founders and collaborators share their own LLM API keys (BYOK), plan work through GitHub Issues, and let isolated AI roles (`PLANNER`, `DEVELOPER`, `EVALUATOR`, `ARBITRATOR`) write, test, visually verify, and merge code across client repositories.
 
 > **Status tags used in this document:**
-> - `[AS-BUILT]` — Live on `main` (through `J50`).
-> - `[IN PR]` — Open implementation PR (`J48` `#360` / `#364` verifiable price catalog).
-> - `[VISION]` — Planned multi-founder / multi-repo extension for the value-chain roadmap.
+> - `[AS-BUILT]` — Live on `main`.
+> - `[VISION]` — Planned multi-collaborator, per-invoking-user BYOK (`J53`), verifiable price catalog, and multi-repo roadmap extensions.
 
 ---
 
@@ -13,20 +12,19 @@
 
 ### 1.1 Why Atobar Exists
 1. **Shared BYOK & Per-Repo, Per-Role Routing (`[AS-BUILT]` + `[VISION]`):** Co-founders and teams bring their own LLM API keys (BYOK) to build multi-repo products together. Today (`[AS-BUILT]`), teams share costs and route keys and models on a **per-repo, per-role** level (`tenant_llm_keys` + `tenant_role_llm`: e.g. assigning different providers and models to `planner`, `developer`, and `evaluator` per repository). More granular key management—such as **per-invoking-user** key routing and pooled co-founder budgets—is on the roadmap (`[VISION]`, tracked in [`docs/ROADMAP.md`](ROADMAP.md)).
-2. **Fair Equity Split Among Collaborators:** Because AI writes the boilerplate, contributor value comes from two measurable inputs:
+2. **Per-Repo Knowledge Engine for Any BYOK Model (`[AS-BUILT]`):** Long-running coding agents typically waste dozens of tool turns rediscovering repository layout on cold VMs—or drift from house conventions when teams mix providers across roles. During onboarding and every N default-branch merges (`J50`), `flow_agent.knowledge` (`onboard_repo.py`) profiles the repository's directory topology, dependency manifests, and `AGENTS.md`/`CLAUDE.md` engineering rules into a schema- and Mermaid-validated `SotaWiki` (`repository_wikis`). At Phase 0 of every sandbox boot (`J38`), `flow-agent` injects that structured briefing into `PLANNER`, `DEVELOPER`, `EVALUATOR`, and `METRIC_COMPILER`—profiling **any** BYOK model supported by `nanobot` (`gemini`, `claude`, `deepseek`, `grok`, `openai`, or custom OpenAI-compatible endpoints via `tenant_role_llm`) into an immediate customer of that repository's in-house architecture and best practices without committing state files into the client repo.
+3. **Fair Equity Split Among Collaborators:** Because AI writes the boilerplate, contributor value comes from two measurable inputs:
    - **Fiscal capital:** LLM tokens and AWS Spot compute paid by that contributor's keys.
    - **Architectural capital:** Jumbo Issues, metric specs, and PR course-corrections authored by that contributor that ship working features.
-3. **GitHub Is the Only Workspace:** Humans coordinate with each other and with agents strictly through **Jumbo Issues** (planning) and **Pull Requests** (code, visual proof, and CI metric checks).
-4. **Unattended Visual & Mobile QA:** Every PR is verified by an independent `EVALUATOR` on a separate Spot VM—capturing live X11/Playwright screenshots today (`[AS-BUILT]`) and booting headless **Android Studio / KVM emulators** for native mobile apps next (`[VISION]`).
-5. **Zero Lock-In Lifecycle:** Atobar is a thin Hub-and-Spoke wrapper around GitHub. Client repos contain only `.github/workflows/flow-trigger.yml` and `flow-metrics.yml`. Deleting those two files detaches the repo cleanly in one commit.
+4. **GitHub Is the Only Workspace:** Humans coordinate with each other and with agents strictly through **Jumbo Issues** (planning) and **Pull Requests** (code, visual proof, and CI metric checks).
+5. **Unattended Visual & Mobile QA:** Every PR is verified by an independent `EVALUATOR` on a separate Spot VM—capturing live X11/Playwright screenshots today (`[AS-BUILT]`) and booting headless **Android Studio / KVM emulators** for native mobile apps next (`[VISION]`).
+6. **Zero Lock-In Lifecycle & Full Forkability:** Atobar is a thin, domain-neutral Hub-and-Spoke wrapper around GitHub. Client repos contain only `.github/workflows/flow-trigger.yml` and `flow-metrics.yml` (deleting those two files detaches the repo cleanly in one commit), and the factory monorepo itself is 100% open-source (MIT) and forkable for any workflow (web/mobile apps, internal tools, security patching, data pipelines, or documentation maintenance).
 
 ```mermaid
 flowchart LR
-  subgraph Founders["Co-Founders & Collaborators (GitHub + BYOK)"]
-    P1["P1: Shares BYOK Keys (Per-Repo / Per-Role / Per-User)"]
-    P2["P2: Writes Jumbo Issues & Steers PRs"]
-    P3["P3: Sets QA & Metric Gates"]
-    P4["P4: Controls Budgets & Clean Sunset"]
+  subgraph Personas["2 Target Personas (GitHub + BYOK)"]
+    P1["P1: Co-Founder / Founding Architect (Iterative Specs, Minimal Surface & Contribution Split)"]
+    P2["P2: Software Builder (Long-Running Agentic Jobs, PR Steering & Visual QA)"]
   end
 
   subgraph GitHub["Client Repositories (Zero Lock-In)"]
@@ -34,17 +32,16 @@ flowchart LR
     PR["Pull Requests (Screenshots + CI Metrics)"]
   end
 
-  subgraph Atobar["Atobar Hub & Spot Swarm"]
+  subgraph Atobar["Atobar Hub & Spot Swarm (Built-In Deterministic Ledger)"]
     HUB["Control Panel + Flow Engine + KMS Vault"]
     SWARM["Isolated Spot VMs: PLANNER -> DEVELOPER -> EVALUATOR -> ARBITRATOR"]
-    LEDGER["[VISION] Fiscal + Architectural Equity Ledger"]
+    LEDGER["[VISION] Proportional Fiscal + Architectural Contribution Ledger"]
   end
 
-  P1 -->|"KMS Encrypted Keys"| HUB
-  P2 -->|"Plans & @atobar-flow-agent"| ISS
-  P2 -->|"Course-Corrections"| PR
-  P3 -->|"Metric Rules"| HUB
-  P4 -->|"Budget Caps"| HUB
+  P1 -->|"BYOK Keys, Jumbo Specs & Metric Gates"| HUB
+  P1 -->|"Iterative Issues"| ISS
+  P2 -->|"Long-Running Jobs & @atobar-flow-agent Steers"| PR
+  P2 -->|"Two-Stage X11 / KVM QA Review"| PR
   ISS <-->|"Webhooks & Status"| HUB
   HUB <-->|"Dispatch & Telemetry"| SWARM
   SWARM -->|"Commits, Verdicts, Merges"| PR
@@ -55,14 +52,14 @@ flowchart LR
 
 ## 2. Target Personas & Anti-Goals
 
-### 2.1 User Personas (`P1`–`P4`)
+### 2.1 User Personas (`P1` & `P2`)
 
-| ID | Persona | Role in the Venture | What They Need from Atobar |
+ATOBAR focuses on **two personas** and eliminates separate tool or accounting roles because GitHub is the only workspace and **ATOBAR itself is the deterministic ledger** (`loop_rounds`, `arbitration_decisions`, `tenant_goals`).
+
+| ID | Persona | Role & Workflow | What They Need from Atobar (Incorporating Wrangler & QA Journeys) |
 | :--- | :--- | :--- | :--- |
-| **P1** | **Token-Staking Co-Founder** | Shares BYOK API keys across repositories, roles, or invoking users. | KMS `AES-GCM` encrypted key storage, per-repo and per-role model routing (`[AS-BUILT]`), per-invoking-user key routing (`[VISION]`), and an audit trail of token/compute spend vs. shipped work. |
-| **P2** | **Swarm Wrangler** | Breaks product architecture into Jumbo Issues and steers active agent runs. | GitHub-native workflow: apply `flow:plan` or `flow:feature`, review the `flow-plan` checklist, and steer PRs with `@atobar-flow-agent` comments. |
-| **P3** | **QA Gatekeeper** | Owns release quality across web, API, and mobile repos. | An isolated `EVALUATOR` VM (`contents: read` token) that boots the real app, proves window/process state via screenshots, and a deterministic `ARBITRATOR` that checks CI metrics before merge. |
-| **P4** | **FinOps & Sunset Steward** | Manages per-PR and per-goal budgets and runs clean repo handoff or sunset. | Hard per-PR and per-goal cost/stall circuit breakers, verifiable token + Spot compute pricing, and zero runtime lock-in inside client repos. |
+| **P1** | **Co-Founder / Founding Early Architect** | Builds iteratively on GitHub (`J1`, `J2`), minimizes operational/tool surfaces (`J6`), sets metric gates (`J5`), and proportionally calculates contributions with co-founders. | Zero-lock-in GitHub surface (only 2 workflow YAML files, no custom IDE, 1-commit exit), KMS `AES-GCM` BYOK key routing (per-repo/per-role `[AS-BUILT]`; per-invoking-user `[VISION]`), a Per-Repo Knowledge Engine (`SotaWiki` + `AGENTS.md` convention synthesis) so mixed-cost BYOK models adhere to house architecture, pure Python `arbitrate()` metric gates, and an automatic ledger attributing **Fiscal Share** (BYOK compute spend) and **Architectural Yield** (shipped Jumbo Issues & PR specs). |
+| **P2** | **Software Builder (Long-Running Agentic Jobs)** | Dispatches, steers, and verifies long-running autonomous coding and QA jobs (`J3`, `J4`, `J5`) across web, backend, and mobile repos. | Phase-0 `SotaWiki` context injection on `nanobot` eliminating cold-boot file archaeology (`_ROLE_MAX_TOOL_ITERATIONS["planner"] = 8`), warm EC2 Spot VM `git worktree` handovers across `PLANNER -> DEVELOPER` and rework rounds (`J38`), live pinned-comment telemetry, plain-English `@atobar-flow-agent` PR steering (`J49`), and hard-isolated `EVALUATOR` runs on fresh Spot VMs (`WARM_HANDOVER_FORBIDDEN_ROLES`, `contents: read` token) with Stage 1 `file:#L` citations and Stage 2 live X11 window/process screenshot proof (`[AS-BUILT]`) or headless Android KVM emulators (`[VISION]`). |
 
 ### 2.2 Explicit Anti-Goals
 - **No custom IDE or chat app:** All human planning and code review happen in GitHub Issues and PRs.
@@ -79,7 +76,7 @@ flowchart LR
 | **J1.1** | `[AS-BUILT]` | Co-founder signs into Control Panel via GitHub OAuth, installs the `atobar-flow-agent` GitHub App on the client repo, and runs `curl -fsSL .../onboard.sh \| bash`. |
 | **J1.2** | `[AS-BUILT]` | Co-founder saves BYOK keys (`gemini`, `claude`, `openai`, `deepseek`, `grok`) encrypted with AWS KMS (`AES-GCM`) and routes models on a per-repo, per-role level (`tenant_role_llm`). |
 | **J1.3** | `[VISION]` | Collaborators attach per-invoking-user or pooled co-founder provider keys with optional spend caps (`contributor_github_login`, `monthly_cap_usd`). |
-| **J1.4** | `[AS-BUILT]` | The `onboarder` Spot role generates the initial `SotaWiki` (including a validated Mermaid architecture diagram, `J50`) and opens the PR adding `.github/workflows/flow-trigger.yml` and `flow-metrics.yml`. |
+| **J1.4** | `[AS-BUILT]` | The `onboarder` Spot role scans `README.md`, `AGENTS.md`/`CLAUDE.md`, directory structure, and manifests (`onboard_repo.py`) to publish the initial `SotaWiki` Knowledge Engine snapshot (including a validated Mermaid architecture diagram, `J50`) and opens the PR adding `.github/workflows/flow-trigger.yml` and `flow-metrics.yml`. |
 
 ### J2 — Jumbo Issue Planning & Spec-Sufficiency Gate
 | Step | Status | Action |
@@ -107,7 +104,7 @@ flowchart LR
 | :--- | :--- | :--- |
 | **J5.1** | `[AS-BUILT]` | Once CI is green, `flow-verdict` is `approved`, and `flow-ack` has no open disputes on `head_sha`, `ARBITRATOR` verifies `flow-metrics.json` provenance from GitHub Actions and runs `arbitrate()` (zero LLM). |
 | **J5.2** | `[AS-BUILT]` | Based on `arbitration.mode` (`shadow` -> `recommend` -> `auto_merge`), the PR is recorded, recommended, or squash-merged, and `repository_wikis` queues a coalesced Mermaid `SotaWiki` refresh after N merges (`J50`). |
-| **J5.3** | `[AS-BUILT + IN PR + VISION]` | `flow-engine` records turn spend in `loop_rounds.cost_usd` and `tenant_goals.spent_usd` (`[AS-BUILT]`), settles LLM + EC2 Spot compute against pinned price snapshots (`[IN PR: J48 #360]`), and credits the co-founder fiscal/architectural ledger (`[VISION]`). |
+| **J5.3** | `[AS-BUILT + VISION]` | `flow-engine` records turn spend in `loop_rounds.cost_usd` and `tenant_goals.spent_usd` (`[AS-BUILT]`), settles LLM + EC2 Spot compute against pinned price snapshots (`[VISION]`), and credits the co-founder fiscal/architectural ledger (`[VISION]`). |
 
 ### J6 — Goal Completion, Harvest & Zero-Lock-In Sunset
 | Step | Status | Action |
@@ -127,8 +124,8 @@ flowchart LR
 | **FR-2** | **4-Role Loop & Warm Developer Handover** | `[AS-BUILT]` | `PLANNER`, `DEVELOPER`, `EVALUATOR`, and `ARBITRATOR` coordinate through GitHub comments. `DEVELOPER` can reuse a warm Spot VM across turns (`J38`); `EVALUATOR` always runs on a fresh Spot VM (`J43`). |
 | **FR-3** | **Deterministic Conductor & Circuit Breakers** | `[AS-BUILT]` | Pure `step()` state machine (`contracts/src/atobar_contracts/machine.py`) enforces `max_review_rounds`, `max_repeat_finding`, `max_pr_cost_usd`, `max_pr_wall_clock_minutes`, and `tenant_goals` budgets without calling an LLM. |
 | **FR-4** | **Unattended Visual QA & Spot Image Profiles** | `[AS-BUILT]` Web X11 / `[VISION]` Mobile KVM | Stage 1 static `file:#L` check + Stage 2 X11 screenshot capture with `xwininfo`/`ps` proof (`J39`, `J49`). `[VISION]` adds per-repo `machine_image_profile` (`web-x11-arm64`, `android-studio-kvm-x86`, `fullstack-compose`). |
-| **FR-5** | **KMS BYOK Vault, Per-Repo/Per-Role Routing & Granular Key Management** | `[AS-BUILT]` Per-Repo/Per-Role BYOK + Turn Cost / `[IN PR]` J48 / `[VISION]` Per-Invoking-User & Equity Ledger | KMS `AES-GCM` keys with `(tenant_id, provider)` AAD, per-repo and per-role model routing (`tenant_role_llm`), single-use `/llm-key` delivery, and per-turn cost in `loop_rounds` (`[AS-BUILT]`); janitor price snapshots + Spot cost (`[IN PR #360]`); per-invoking-user key routing and co-founder Fiscal + Architectural equity attribution (`[VISION]`). |
-| **FR-6** | **Living Architecture Wiki (`SotaWiki`)** | `[AS-BUILT]` | `onboarder` synthesizes structured repo knowledge with a validated Mermaid diagram (`validate_mermaid_diagram`) and auto-refreshes it after N default-branch merges (`J50`). |
+| **FR-5** | **KMS BYOK Vault, Per-Repo/Per-Role Routing, Superuser EC2 Gate & Granular Key Management** | `[AS-BUILT]` Per-Repo/Per-Role BYOK + Turn Cost / `[VISION]` Per-Invoking-User, Superuser EC2 Gate, Price Catalog & Equity Ledger | KMS `AES-GCM` keys with `(tenant_id, provider)` AAD, per-repo and per-role model routing (`tenant_role_llm`), single-use `/llm-key` delivery, and per-turn cost in `loop_rounds` (`[AS-BUILT]`); per-invoking-user key billing, profile default keys, and Superuser EC2 provisioning gate (`platform_users.ec2_enabled` default `false` + dim-grey top ribbon + `/admin/users` panel in `J53`), janitor price snapshots + Spot cost, and co-founder Fiscal + Architectural equity attribution (`[VISION]`). |
+| **FR-6** | **Per-Repo Knowledge Engine & Living Architecture Wiki (`SotaWiki`)** | `[AS-BUILT]` | `onboarder` scans repo topology, dependency manifests, and `AGENTS.md`/`CLAUDE.md` conventions (`onboard_repo.py`) into a schema- and Mermaid-validated `SotaWiki` (`validate_mermaid_diagram`), auto-refreshes it via a 1-bit coalescing queue after N default-branch merges (`J50`), and injects it at Phase 0 (`GET /v1/runs/{run_id}/wiki`) so any BYOK model running on `NanobotRuntime` follows per-repo best practices from Turn 1. |
 | **FR-7** | **Multi-Repo Venture Grouping** | `[VISION]` | Group multiple microservice `tenants` under one `venture_id` and track cross-repo Jumbo Issue dependencies (`venture_jumbo_links`). |
 
 ### 4.2 Non-Functional Requirements (`NFR-1`..`NFR-4`)
@@ -148,10 +145,10 @@ This storyboard defines the 7 visual scenes for the `https://github.com/atobar-f
 
 | Scene | Title | Persona | Visual / Diagram Beat | Status Badge |
 | :--- | :--- | :--- | :--- | :--- |
-| **Scene 1** | **Shared BYOK & Per-Role / Per-User Routing** | `P1` Token-Staking Co-Founder | Co-founders deposit KMS-encrypted BYOK keys into the Atobar Hub, routing costs per repo and per role today (`[AS-BUILT]`) and per invoking GitHub user on the roadmap (`[VISION]`). | `[AS-BUILT]` Per-Repo/Role / `[VISION]` Per-User |
-| **Scene 2** | **Architecture by Jumbo Issue** | `P2` Swarm Wrangler | A Jumbo Issue enters `POST /v1/events`. Spec-Sufficiency Gate (`J38`) routes either to `PLANNER` (posting a `flow-plan` grounded in the repo's Mermaid `SotaWiki`) or straight to `DEVELOPER`. | `[AS-BUILT]` Single Repo / `[VISION]` Multi-Repo |
-| **Scene 3** | **Warm Worktrees & Plain-English Steering** | `P2` Swarm Wrangler | `PLANNER -> DEVELOPER` hands over on a warm Spot VM using isolated `git worktree` checkouts while streaming live telemetry. Co-founders course-correct PRs with `@atobar-flow-agent`. | `[AS-BUILT]` |
-| **Scene 4** | **Unattended Visual & Mobile QA** | `P3` QA Gatekeeper | Fresh `EVALUATOR` Spot VM runs Stage 1 `file:#L` checks and Stage 2 visual proof: X11/Playwright screenshots with `xwininfo` attestation today, plus Android Studio KVM emulator screenshots for mobile apps. | `[AS-BUILT]` Web X11 / `[VISION]` Android KVM |
-| **Scene 5** | **Deterministic Metric Gate & Living Wiki** | `P3` QA Gatekeeper | Pure `arbitrate()` verifies `flow-metrics.json` from GitHub Actions, squash-merges the PR (`auto_merge`), and triggers a coalesced Mermaid `SotaWiki` refresh (`J50`). | `[AS-BUILT]` |
-| **Scene 6** | **Verifiable FinOps & Fair Equity Split** | `P1` & `P4` FinOps Steward | Server-side settlement combines LLM token spend and EC2 Spot compute with shipped Jumbo Issues/PRs to compute each founder's Fiscal Share and Architectural Yield. | `[AS-BUILT]` Turn Cost / `[IN PR]` J48 / `[VISION]` Equity Ledger |
-| **Scene 7** | **Goal Harvest & Zero-Lock-In Sunset** | `P4` Sunset Steward | Once `tenant_goals` targets are met, guardrails protect the default branch, and removing `flow-trigger.yml` leaves a clean, standalone GitHub repo with zero lock-in. | `[AS-BUILT]` |
+| **Scene 1** | **Shared BYOK & Per-Role / Per-User Routing** | `P1` Co-Founder / Founding Architect | Co-founders deposit KMS-encrypted BYOK keys into the Atobar Hub, routing costs per repo and per role today (`[AS-BUILT]`) and per invoking GitHub user on the roadmap (`[VISION]`). | `[AS-BUILT]` Per-Repo/Role / `[VISION]` Per-User |
+| **Scene 2** | **Architecture by Jumbo Issue** | `P1` Founding Architect & `P2` Software Builder | A Jumbo Issue enters `POST /v1/events`. Spec-Sufficiency Gate (`J38`) routes either to `PLANNER` (posting a `flow-plan` grounded in the repo's Mermaid `SotaWiki`) or straight to `DEVELOPER`. | `[AS-BUILT]` Single Repo / `[VISION]` Multi-Repo |
+| **Scene 3** | **Warm Worktrees & Plain-English Steering** | `P2` Software Builder | `PLANNER -> DEVELOPER` hands over on a warm Spot VM using isolated `git worktree` checkouts while streaming live telemetry. Builders course-correct long-running jobs with `@atobar-flow-agent`. | `[AS-BUILT]` |
+| **Scene 4** | **Unattended Visual & Mobile QA** | `P2` Software Builder | Fresh `EVALUATOR` Spot VM runs Stage 1 `file:#L` checks and Stage 2 visual proof: X11/Playwright screenshots with `xwininfo` attestation today, plus Android Studio KVM emulator screenshots for mobile apps. | `[AS-BUILT]` Web X11 / `[VISION]` Android KVM |
+| **Scene 5** | **Deterministic Metric Gate & Coalesced Knowledge Refresh** | `P1` Founding Architect & `P2` Software Builder | Pure `arbitrate()` verifies `flow-metrics.json` from GitHub Actions, squash-merges the PR (`auto_merge`), and triggers a coalesced Mermaid `SotaWiki` Knowledge Engine refresh (`J50`). | `[AS-BUILT]` |
+| **Scene 6** | **Built-In Ledger & Proportional Contribution Split** | `P1` Co-Founder / Founding Architect | ATOBAR's built-in ledger records per-turn token spend (`[AS-BUILT]`) and combines compute spend with shipped Jumbo Issues/PRs to proportionally calculate Fiscal Share and Architectural Yield (`[VISION]`). | `[AS-BUILT]` Turn Ledger / `[VISION]` Price Catalog & Equity Ledger |
+| **Scene 7** | **Goal Harvest & Zero-Lock-In Sunset** | `P1` Co-Founder / Founding Architect | Once `tenant_goals` targets are met, guardrails protect the default branch, and removing `flow-trigger.yml` leaves a clean, standalone GitHub repo with zero lock-in. | `[AS-BUILT]` |

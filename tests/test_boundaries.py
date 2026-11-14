@@ -837,8 +837,6 @@ def test_j51_prd_and_hld_mermaid_and_table_ownership_parity() -> None:
     for token in (
         "P1",
         "P2",
-        "P3",
-        "P4",
         "J1",
         "J2",
         "J3",
@@ -856,6 +854,9 @@ def test_j51_prd_and_hld_mermaid_and_table_ownership_parity() -> None:
         "per-invoking-user",
     ):
         assert token in prd_text, f"docs/PRD.md missing required section/token {token!r}"
+
+    for removed_persona in ("| **P3** |", "| **P4** |"):
+        assert removed_persona not in prd_text, f"docs/PRD.md must only define P1 and P2 personas (found {removed_persona!r})"
 
     for forbidden_econ in ("USD 5,000", "USD 15,000", "USD 45K", "USD 100K", "5K/mo", "15K/mo"):
         assert forbidden_econ not in prd_text, f"docs/PRD.md must not hardcode BYOK unit economics {forbidden_econ!r}"
