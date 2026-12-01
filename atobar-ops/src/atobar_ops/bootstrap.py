@@ -483,6 +483,11 @@ def build_sync_plan(env: dict[str, str]) -> dict[str, Any]:
         gh_secrets["CP_HOSTNAME"] = cp_hostname
     if cp_public_url:
         gh_secrets["CP_PUBLIC_URL"] = cp_public_url
+    if sb_url:
+        gh_secrets["SUPABASE_URL"] = sb_url
+    sb_service_key = env.get("SUPABASE_SERVICE_KEY", "").strip()
+    if sb_service_key:
+        gh_secrets["SUPABASE_SERVICE_KEY"] = sb_service_key
 
     return {
         "tfc_org": tfc_org,

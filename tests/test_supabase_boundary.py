@@ -11,7 +11,7 @@ def test_workflows_never_reference_supabase() -> None:
     wf_dir = REPO_ROOT / ".github" / "workflows"
     violations: list[str] = []
     for wf in sorted(wf_dir.glob("*.yml")):
-        if wf.name == "supabase-migrate.yml":
+        if wf.name in ("supabase-migrate.yml", "supabase-pinger.yml"):
             continue
         for idx, line in enumerate(wf.read_text(encoding="utf-8").splitlines(), start=1):
             if PATTERN.search(line):

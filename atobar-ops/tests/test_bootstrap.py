@@ -173,6 +173,8 @@ def test_infra_sync_vars_skips_empty_secrets_and_upserts_tfc_and_gh(tmp_path: Pa
     assert any(c[:2] == ["secret", "set"] and "AWS_PACKER_ROLE_ARN" in c for c in gh_calls)
     assert any(c[:2] == ["secret", "set"] and "CP_HOSTNAME" in c for c in gh_calls)
     assert any(c[:2] == ["secret", "set"] and "CP_PUBLIC_URL" in c for c in gh_calls)
+    assert any(c[:2] == ["secret", "set"] and "SUPABASE_URL" in c for c in gh_calls)
+    assert any(c[:2] == ["secret", "set"] and "SUPABASE_SERVICE_KEY" in c for c in gh_calls)
 
 
 def test_infra_up_and_destroy_dependency_order_and_secret_purge(tmp_path: Path, monkeypatch: Any) -> None:

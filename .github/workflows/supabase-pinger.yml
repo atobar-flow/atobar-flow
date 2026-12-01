@@ -1,0 +1,69 @@
+name: Supabase Keep-Alive Pinger
+
+on:
+  schedule:
+    # Run daily at 00:00 UTC to keep Free-tier Supabase active during Control Panel hibernation
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ping Supabase REST API (Write-Delete Heartbeat)
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          set -euo pipefail
+          BASE_URL="${SUPABASE_URL%/}"
+          if [ -z "$BASE_URL" ] || [ -z "$SUPABASE_SERVICE_KEY" ]; then
+            echo "ERROR: SUPABASE_URL or SUPABASE_SERVICE_KEY secret is empty" >&2
+            exit 1
+          fi
+
+          POST_STATUS=$(curl -sS --max-time 20 --retry 2 -o /dev/null -w "%{http_code}" -X POST \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            -H "Content-Type: application/json" \
+            -H "Prefer: resolution=merge-duplicates" \
+            -d '{"instance_id": "dummy-keepalive-ping", "target_repo": "keepalive/ping", "status": "Complete"}' \
+            "$BASE_URL/rest/v1/sessions")
+          echo "Insert status code: $POST_STATUS"
+          if [[ "$POST_STATUS" -lt 200 || "$POST_STATUS" -ge 300 ]]; then
+            echo "ERROR: unexpected HTTP status $POST_STATUS inserting keep-alive row" >&2
+            exit 1
+          fi
+
+          DELETE_STATUS=$(curl -sS --max-time 20 --retry 2 -o /dev/null -w "%{http_code}" -X DELETE \
+            -H "apikey: $SUPABASE_SERVICE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_KEY" \
+            "$BASE_URL/rest/v1/sessions?instance_id=eq.dummy-keepalive-ping")
+          echo "Delete status code: $DELETE_STATUS"
+          if [[ "$DELETE_STATUS" -lt 200 || "$DELETE_STATUS" -ge 300 ]]; then
+            echo "ERROR: unexpected HTTP status $DELETE_STATUS deleting keep-alive row" >&2
+            exit 1
+          fi
+
+      - name: Keep GitHub Actions schedule alive
+        if: github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          LAST_COMMIT_TS=$(git log -1 --format=%ct)
+          NOW=$(date +%s)
+          DIFF=$(( (NOW - LAST_COMMIT_TS) / 86400 ))
+          if [ "$DIFF" -gt 45 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -m "chore: keep actions alive"
+            git push
+          else
+            echo "Last commit was $DIFF days ago; no keep-alive commit needed."
+          fi

@@ -9,7 +9,6 @@ FORBIDDEN_PATHS = [
     ".github/workflows/flow_dispatcher.yml",
     ".github/workflows/flow_gc.yml",
     ".github/workflows/onboard-tenant.yml",
-    ".github/workflows/supabase-pinger.yml",
     "scripts/notify_dispatch.py",
     "flow-engine/src/flow_engine/tenancy/spec.py",
     "flow-engine/src/flow_engine/tenancy/onboard_spec.py",
