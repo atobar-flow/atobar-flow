@@ -13,6 +13,7 @@ Operator & contributor CLI invoked locally or inside agent sessions (`atobar-ops
 - `atobar-ops db {tenant,set-model,events,sql,prune,migrate}`: Read-only diagnostics and gated DB mutations
 - `atobar-ops cp {status,probe,keycheck}`: Control Panel health, auth surface probe, and provider key validation
 - `atobar-ops ci <repo> [run_id]` & `atobar-ops ship --issue <N> [--merge]` & `atobar-ops jumbo new`
+- `atobar-ops init-app` & `atobar-ops infra {sync-vars,up,destroy} [--write]`: User-Zero GitHub App manifest bootstrap and Terraform/GitHub Actions secret sync
 
 ## Consumes
 - `atobar_contracts.providers` for provider canonicalization and key validation
@@ -22,7 +23,9 @@ Operator & contributor CLI invoked locally or inside agent sessions (`atobar-ops
 Stores local watch bookmarks in `.atobar/ops-state/` (gitignored).
 
 ## Credentials
-Resolves credentials from environment variables, local `.env`, or AWS Secrets Manager (`flow/supabase/credentials`, `flow/control-panel/llm_kek`), automatically redacting secrets from all stdout/JSON output.
+Resolves credentials from environment variables, local `.env` (`0600`), or AWS Secrets Manager (`flow/supabase/credentials`, `flow/control-panel/llm_kek`), automatically redacting secrets from all stdout/JSON output.
+
+For macOS workstation backup across devices, follow the native CLI `Passwords.app` (iCloud Keychain) snippet at the top of root [`.env.sample`](../.env.sample) (`dotenv.atobar-flow.invalid`). Do not use `/usr/bin/security add-generic-password`, which writes only to local `login.keychain-db` and never syncs via iCloud Keychain.
 
 ## Allowed imports
 Stdlib, `atobar_contracts.*`, `atobar_ops.*`, `supabase`, `cryptography`, `httpx`. Forbidden: `control_panel`, `flow_engine`, `flow_agent`.

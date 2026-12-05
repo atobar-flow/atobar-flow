@@ -88,11 +88,16 @@ def test_init_app_waits_for_legacy_slug_release_and_runs_manifest_flow(tmp_path:
     monkeypatch.setattr(bootstrap, "exchange_manifest_code", fake_exchange)
     monkeypatch.setattr(bootstrap.timebox.Deadline, "sleep", lambda self, s: None)
 
+    emitted: list[str] = []
+    monkeypatch.setattr(bootstrap.output, "emit", lambda args, lines, data=None: emitted.extend(lines))
+
     rc = bootstrap.cmd_init_app(_args(env_file=str(env_file)))
     assert rc == 0
     assert len(app_checks) == 2
     assert opened_urls[0] == "https://github.com/settings/apps/atobar-flow-agent/advanced"
     assert opened_urls[1].endswith("/start")
+    assert (env_file.stat().st_mode & 0o777) == 0o600
+    assert any("iCloud Keychain (Passwords.app)" in line for line in emitted)
 
     saved = bootstrap.load_env_map(env_file)
     assert saved["GITHUB_APP_ID"] == "9988776"

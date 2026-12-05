@@ -728,8 +728,12 @@ def test_j52_public_org_and_user_zero_boundary_ratchet() -> None:
         "FLOW_FACTORY_REPO=atobar-flow/atobar-flow",
         "CP_HOSTNAME=",
         "CP_PUBLIC_URL=",
+        "dotenv.atobar-flow.invalid",
     ):
         assert req_line in sample_text, f".env.sample missing {req_line!r}"
+    assert "security add-generic-password -a" not in sample_text, (
+        ".env.sample must not invoke `security add-generic-password` (writes to non-syncing login.keychain-db)"
+    )
 
     onboard_sh = REPO_ROOT / "scripts" / "onboard.sh"
     assert onboard_sh.is_file(), "scripts/onboard.sh must exist"

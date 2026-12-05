@@ -10,6 +10,7 @@ import json
 import os
 import secrets
 import subprocess
+import tempfile
 import threading
 import urllib.parse
 import webbrowser
@@ -91,7 +92,21 @@ def upsert_env_keys(env_path: Path, updates: dict[str, str]) -> None:
         out_lines.append(line)
     for key, val in remaining.items():
         out_lines.append(f"{key}={val}")
-    env_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+    payload = "\n".join(out_lines) + "\n"
+    env_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".env.tmp.", dir=str(env_path.parent))
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, env_path)
+        os.chmod(env_path, 0o600)
+    except BaseException:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
 
 
 def _open_browser(url: str) -> None:
@@ -359,6 +374,9 @@ def cmd_init_app(args: argparse.Namespace) -> int:
     lines.append(
         f"Next: install the app at https://github.com/apps/{created_slug}/installations/new "
         "and run `uv run --no-sync atobar-ops infra sync-vars --write`."
+    )
+    lines.append(
+        "Reminder: back up the updated .env to iCloud Keychain (Passwords.app) using the native macOS CLI snippet in `.env.sample`."
     )
     output.emit(
         args,
